@@ -27,7 +27,8 @@ function Set-PisteContainer([string]$Action) {
 }
 
 function Wait-Pistes([long]$Id) {
-    $end = [DateTime]::UtcNow.AddSeconds(90)
+    # Also allow a cold JVM start and Eureka propagation on a busy Docker host.
+    $end = [DateTime]::UtcNow.AddSeconds(180)
     do {
         try { if ((Invoke-Api GET "/api/v1/pistes/$Id").Code -eq 200) { return } } catch { }
         Start-Sleep -Seconds 2
