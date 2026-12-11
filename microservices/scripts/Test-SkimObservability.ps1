@@ -6,6 +6,7 @@ $project = Split-Path -Parent $PSScriptRoot
 $compose = @('--env-file', (Join-Path $project '.env'), '-f', (Join-Path $project 'compose.yaml'))
 $baseUrl = "http://127.0.0.1:$GatewayPort"
 $checks = [System.Collections.Generic.List[object]]::new()
+$requests = [System.Collections.Generic.List[object]]::new()
 $http = [System.Net.Http.HttpClient]::new()
 $http.Timeout = [TimeSpan]::FromSeconds(18)
 $failure = $null
@@ -22,8 +23,12 @@ try {
     $request = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Put, "$baseUrl$assignPath")
     $request.Headers.Add('traceparent', "00-$traceId-$spanId-01")
     try {
+        $timer = [Diagnostics.Stopwatch]::StartNew()
         $response = $http.SendAsync($request).GetAwaiter().GetResult()
-        try { Assert-Value 'Traced real Feign call' ([int]$response.StatusCode) 204 }
+        try {
+            Add-HttpObservation PUT $assignPath ([int]$response.StatusCode) $timer
+            Assert-Value 'Traced real Feign call' ([int]$response.StatusCode) 204
+        }
         finally { $response.Dispose() }
     } finally { $request.Dispose() }
     $deadline = [DateTime]::UtcNow.AddSeconds(50)
@@ -50,6 +55,6 @@ finally {
 }
 
 [ordered]@{schemaVersion=1; scenario='observability.distributed-trace'; status=if ($failure) {'FAIL'} else {'PASS'};
-    assertions=$checks.ToArray(); error=$failure; traceId=$traceId} | ConvertTo-Json -Depth 8
+    assertions=$checks.ToArray(); requests=$requests.ToArray(); error=$failure; traceId=$traceId} | ConvertTo-Json -Depth 8
 if ($failure) { exit 1 }
 exit 0

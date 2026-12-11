@@ -8,9 +8,7 @@
         }
         $response = $http.SendAsync($request).GetAwaiter().GetResult()
         try {
-            if ($null -ne $requests) {
-                $requests.Add(@{method=$Method; path=$Path; status=[int]$response.StatusCode; elapsedMs=$timer.ElapsedMilliseconds})
-            }
+            Add-HttpObservation $Method $Path ([int]$response.StatusCode) $timer
             $text = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
             [pscustomobject]@{
                 Code = [int]$response.StatusCode
@@ -19,6 +17,10 @@
             }
         } finally { $response.Dispose() }
     } finally { $request.Dispose() }
+}
+
+function Add-HttpObservation([string]$Method, [string]$Path, [int]$Status, [Diagnostics.Stopwatch]$Timer) {
+    $requests.Add(@{method=$Method; path=$Path; status=$Status; elapsedMs=$Timer.ElapsedMilliseconds})
 }
 
 function Assert-Value([string]$Label, $Observed, $Expected) {

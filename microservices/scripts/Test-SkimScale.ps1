@@ -6,6 +6,7 @@ $project = Split-Path -Parent $PSScriptRoot
 $compose = @('--env-file', (Join-Path $project '.env'), '-f', (Join-Path $project 'compose.yaml'))
 $baseUrl = "http://127.0.0.1:$GatewayPort"
 $checks = [System.Collections.Generic.List[object]]::new()
+$requests = [System.Collections.Generic.List[object]]::new()
 $http = [System.Net.Http.HttpClient]::new()
 $http.Timeout = [TimeSpan]::FromSeconds(18)
 $failure = $null
@@ -17,14 +18,21 @@ if ($LocalBuild) { $compose += @('-f',(Join-Path $project 'compose.local.yaml'))
 $replica = $false
 try {
     $piste = Confirm-Status 'Create piste' (Invoke-Api POST '/api/v1/pistes' @{namePiste=$name; color='BLUE'; length=700; slope=13}) 201
+    $pistePath = "/api/v1/pistes/$($piste.id)"
     $replica = $true
     docker compose @compose up -d --no-deps --no-build --wait --wait-timeout 100 piste-service-b | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Replica did not start' }
     $seen = [System.Collections.Generic.HashSet[string]]::new()
     $deadline = [DateTime]::UtcNow.AddSeconds(40)
     do {
-        $reply = $http.GetAsync("$baseUrl/api/v1/pistes/$($piste.id)").GetAwaiter().GetResult()
-        try { if ([int]$reply.StatusCode -eq 200) { foreach ($value in $reply.Headers.GetValues('X-Skim-Piste-Instance')) { [void]$seen.Add($value) } } }
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        $reply = $http.GetAsync("$baseUrl$pistePath").GetAwaiter().GetResult()
+        try {
+            Add-HttpObservation GET $pistePath ([int]$reply.StatusCode) $timer
+            if ([int]$reply.StatusCode -eq 200) {
+                foreach ($value in $reply.Headers.GetValues('X-Skim-Piste-Instance')) { [void]$seen.Add($value) }
+            }
+        }
         finally { $reply.Dispose() }
         if ($seen.Contains('piste-a') -and $seen.Contains('piste-b')) { break }
         Start-Sleep -Milliseconds 500
@@ -41,8 +49,10 @@ finally {
             $stable = 0
             $deadline = [DateTime]::UtcNow.AddSeconds(60)
             do {
-                $reply = $http.GetAsync("$baseUrl/api/v1/pistes/$($piste.id)").GetAwaiter().GetResult()
+                $timer = [Diagnostics.Stopwatch]::StartNew()
+                $reply = $http.GetAsync("$baseUrl$pistePath").GetAwaiter().GetResult()
                 try {
+                    Add-HttpObservation GET $pistePath ([int]$reply.StatusCode) $timer
                     if ([int]$reply.StatusCode -eq 200 -and
                         $reply.Headers.Contains('X-Skim-Piste-Instance') -and
                         $reply.Headers.GetValues('X-Skim-Piste-Instance') -contains 'piste-a') { $stable++ }
@@ -59,6 +69,6 @@ finally {
 }
 
 [ordered]@{schemaVersion=1; scenario='pistes.two-instance-balance'; status=if ($failure) {'FAIL'} else {'PASS'};
-    assertions=$checks.ToArray(); error=$failure} | ConvertTo-Json -Depth 8
+    assertions=$checks.ToArray(); requests=$requests.ToArray(); error=$failure} | ConvertTo-Json -Depth 8
 if ($failure) { exit 1 }
 exit 0

@@ -6,6 +6,7 @@ $project = Split-Path -Parent $PSScriptRoot
 $compose = @('--env-file', (Join-Path $project '.env'), '-f', (Join-Path $project 'compose.yaml'))
 $baseUrl = "http://127.0.0.1:$GatewayPort"
 $checks = [System.Collections.Generic.List[object]]::new()
+$requests = [System.Collections.Generic.List[object]]::new()
 $http = [System.Net.Http.HttpClient]::new()
 $http.Timeout = [TimeSpan]::FromSeconds(18)
 $failure = $null
@@ -84,10 +85,18 @@ try {
     Wait-Assignment
     Assert-Value 'Faults preserve the initial assignment' (Read-Sql 'skier-db' "SELECT COUNT(*) FROM skier_piste WHERE skier_id=$($skier.id);") 1
 
-    $tasks = @(1..36 | ForEach-Object { $http.GetAsync("$baseUrl/api/v1/pistes") })
-    $statuses = foreach ($task in $tasks) {
-        $reply = $task.GetAwaiter().GetResult()
-        try { [int]$reply.StatusCode } finally { $reply.Dispose() }
+    $cataloguePath = '/api/v1/pistes'
+    $pendingRequests = @(1..36 | ForEach-Object {
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        @{task = $http.GetAsync("$baseUrl$cataloguePath"); timer = $timer}
+    })
+    $statuses = foreach ($pending in $pendingRequests) {
+        $reply = $pending.task.GetAwaiter().GetResult()
+        try {
+            $status = [int]$reply.StatusCode
+            Add-HttpObservation GET $cataloguePath $status $pending.timer
+            $status
+        } finally { $reply.Dispose() }
     }
     Assert-Value 'Concurrent catalogue calls contain 429 responses' (429 -in $statuses) $true
     Assert-Value 'Concurrent catalogue calls still contain successes' (200 -in $statuses) $true
@@ -104,6 +113,6 @@ finally {
 }
 
 [ordered]@{schemaVersion=1; scenario='resilience.piste-faults'; status=if ($failure) {'FAIL'} else {'PASS'};
-    assertions=$checks.ToArray(); error=$failure} | ConvertTo-Json -Depth 8
+    assertions=$checks.ToArray(); requests=$requests.ToArray(); error=$failure} | ConvertTo-Json -Depth 8
 if ($failure) { exit 1 }
 exit 0
