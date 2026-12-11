@@ -17,9 +17,9 @@ if ($LocalBuild) { $compose += @('-f',(Join-Path $project 'compose.local.yaml'))
 $replica = $false
 try {
     $piste = Confirm-Status 'Create piste' (Invoke-Api POST '/api/v1/pistes' @{namePiste=$name; color='BLUE'; length=700; slope=13}) 201
+    $replica = $true
     docker compose @compose up -d --no-deps --no-build --wait --wait-timeout 100 piste-service-b | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Replica did not start' }
-    $replica = $true
     $seen = [System.Collections.Generic.HashSet[string]]::new()
     $deadline = [DateTime]::UtcNow.AddSeconds(40)
     do {
@@ -33,8 +33,26 @@ try {
 } catch { $failure = $_.Exception.Message }
 finally {
     if ($replica) {
-        docker compose @compose stop piste-service-b | Out-Null
-        if ($LASTEXITCODE -ne 0) { $failure = 'Replica could not be stopped' }
+        try {
+            docker compose @compose stop --timeout 25 piste-service-b | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw 'Replica could not be stopped' }
+
+            # Eureka and Gateway can still return the stopped instance for a short time.
+            $stable = 0
+            $deadline = [DateTime]::UtcNow.AddSeconds(60)
+            do {
+                $reply = $http.GetAsync("$baseUrl/api/v1/pistes/$($piste.id)").GetAwaiter().GetResult()
+                try {
+                    if ([int]$reply.StatusCode -eq 200 -and
+                        $reply.Headers.Contains('X-Skim-Piste-Instance') -and
+                        $reply.Headers.GetValues('X-Skim-Piste-Instance') -contains 'piste-a') { $stable++ }
+                    else { $stable = 0 }
+                } finally { $reply.Dispose() }
+                if ($stable -eq 6) { break }
+                Start-Sleep -Milliseconds 600
+            } while ([DateTime]::UtcNow -lt $deadline)
+            Assert-Value 'Gateway recovered after stopping the replica' $stable 6
+        } catch { if (-not $failure) { $failure = $_.Exception.Message } }
     }
     if ($piste) { try { Invoke-Api DELETE "/api/v1/pistes/$($piste.id)" | Out-Null } catch {} }
     $http.Dispose()
