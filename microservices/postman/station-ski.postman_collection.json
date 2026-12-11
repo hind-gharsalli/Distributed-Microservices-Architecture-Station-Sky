@@ -1,0 +1,103 @@
+{
+  "info": {
+    "name": "Station Ski – contrat HTTP v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:18080"
+    }
+  ],
+  "item": [
+    {
+      "name": "Catalogue Pistes",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/pistes?size=1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Contrat JSON', () => { pm.expect(pm.response.json().total).to.be.a('number'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Piste inconnue",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/pistes/9223372036854775807"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "OpenAPI Inscriptions",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/openapi/registrations"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Contrat JSON', () => { pm.expect(pm.response.json().paths).to.have.property('/api/v1/registrations'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Refus semaine ISO",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/registrations",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "postman-invalid-week"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"skierId\":1,\"courseId\":1,\"week\":\"2021-W53\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Contrat JSON', () => { pm.expect(pm.response.json().code).to.eql('INVALID_ISO_WEEK'); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
