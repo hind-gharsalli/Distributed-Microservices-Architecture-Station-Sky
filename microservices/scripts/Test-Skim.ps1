@@ -21,6 +21,18 @@ $api = Invoke-RestMethod "$baseUrl/openapi/pistes"
 if (-not $api.openapi -or -not $api.paths.PSObject.Properties[$path]) { throw 'Contrat OpenAPI Pistes introuvable.' }
 $swagger = Invoke-WebRequest "$baseUrl/swagger-ui.html" -UseBasicParsing
 if ($swagger.StatusCode -ne 200 -or $swagger.Content -notmatch 'Swagger UI') { throw 'Swagger UI introuvable.' }
+foreach ($probe in @(
+    @{path='/api/v1/pistes'; headers=@{Origin='https://example.invalid'}; code=403},
+    @{path='/internal/v1/skiers/1/course-eligibility'; headers=@{}; code=404}
+)) {
+    try {
+        Invoke-WebRequest "$baseUrl$($probe.path)" -Headers $probe.headers -UseBasicParsing -TimeoutSec 5 | Out-Null
+        throw "Gateway accepted restricted request: $($probe.path)"
+    } catch {
+        if ([int]$_.Exception.Response.StatusCode -ne $probe.code) { throw }
+    }
+}
+Write-Host 'PASS Gateway boundary: foreign origin 403, internal route 404.'
 $id = $null
 try {
     $body = @{ namePiste = 'Piste de demonstration ' + [guid]::NewGuid().ToString('N'); color = 'BLUE'; length = 600; slope = 12 }

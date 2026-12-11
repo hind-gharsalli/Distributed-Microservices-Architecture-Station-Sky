@@ -1,5 +1,10 @@
 server:
   port: 18080
+skim:
+  resilience:
+    piste-catalogue:
+      limit: 5
+      refresh-ms: 1000
 spring:
   reactor:
     context-propagation: auto

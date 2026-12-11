@@ -5,6 +5,7 @@ import io.github.resilience4j.circuitbreaker.*;
 import io.github.resilience4j.retry.*;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Component;
@@ -16,13 +17,17 @@ class PisteCatalogue {
     private final Retry retry;
     private final CircuitBreaker breaker;
 
-    PisteCatalogue(PisteClient client, MeterRegistry meters) {
+    PisteCatalogue(PisteClient client, MeterRegistry meters,
+                   @Value("${skim.resilience.piste.retry-attempts}") int attempts,
+                   @Value("${skim.resilience.piste.retry-delay-ms}") long retryDelay,
+                   @Value("${skim.resilience.piste.failure-threshold}") float failureThreshold,
+                   @Value("${skim.resilience.piste.open-wait-ms}") long openWait) {
         this.client = client;
-        retry = Retry.of("piste-directory", RetryConfig.custom().maxAttempts(3)
-                .waitDuration(Duration.ofMillis(500)).retryExceptions(DirectoryUnavailable.class).build());
+        retry = Retry.of("piste-directory", RetryConfig.custom().maxAttempts(attempts)
+                .waitDuration(Duration.ofMillis(retryDelay)).retryExceptions(DirectoryUnavailable.class).build());
         breaker = CircuitBreaker.of("piste-directory", CircuitBreakerConfig.custom()
-                .slidingWindowSize(4).minimumNumberOfCalls(4).failureRateThreshold(50)
-                .waitDurationInOpenState(Duration.ofSeconds(8)).permittedNumberOfCallsInHalfOpenState(1)
+                .slidingWindowSize(4).minimumNumberOfCalls(4).failureRateThreshold(failureThreshold)
+                .waitDurationInOpenState(Duration.ofMillis(openWait)).permittedNumberOfCallsInHalfOpenState(1)
                 .ignoreExceptions(ErrorResponseException.class).recordExceptions(DirectoryUnavailable.class).build());
         retry.getEventPublisher().onRetry(e -> meters.counter("skim.piste.retry").increment());
         breaker.getEventPublisher().onStateTransition(e -> meters.counter("skim.piste.breaker.transition",

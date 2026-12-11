@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import io.github.resilience4j.ratelimiter.*;
 import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.*;
 import org.springframework.core.Ordered;
 import org.springframework.http.*;
@@ -13,11 +14,15 @@ import reactor.core.publisher.Mono;
 
 @Component
 class CatalogueRateLimit implements GlobalFilter, Ordered {
-    private final RateLimiter limiter = RateLimiter.of("piste-catalogue", RateLimiterConfig.custom()
-            .limitForPeriod(5).limitRefreshPeriod(Duration.ofSeconds(1)).timeoutDuration(Duration.ZERO).build());
+    private final RateLimiter limiter;
     private final MeterRegistry meters;
 
-    CatalogueRateLimit(MeterRegistry meters) { this.meters = meters; }
+    CatalogueRateLimit(MeterRegistry meters, @Value("${skim.resilience.piste-catalogue.limit}") int limit,
+                       @Value("${skim.resilience.piste-catalogue.refresh-ms}") long refresh) {
+        this.meters = meters;
+        limiter = RateLimiter.of("piste-catalogue", RateLimiterConfig.custom()
+                .limitForPeriod(limit).limitRefreshPeriod(Duration.ofMillis(refresh)).timeoutDuration(Duration.ZERO).build());
+    }
 
     @Override
     public int getOrder() { return -10; }

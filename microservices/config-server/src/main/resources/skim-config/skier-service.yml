@@ -1,5 +1,12 @@
 server:
   port: 18082
+skim:
+  resilience:
+    piste:
+      retry-attempts: 3
+      retry-delay-ms: 500
+      failure-threshold: 50
+      open-wait-ms: 8000
 spring:
   mvc:
     problemdetails:
