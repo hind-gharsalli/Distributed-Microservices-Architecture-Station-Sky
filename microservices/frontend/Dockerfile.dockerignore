@@ -1,0 +1,10 @@
+**
+!frontend/
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/runner*.mjs
+!frontend/src/
+!frontend/src/**
+!scenarios/
+!scenarios/manifest.json

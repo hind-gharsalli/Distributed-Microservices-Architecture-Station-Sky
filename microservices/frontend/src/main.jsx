@@ -121,12 +121,13 @@ function Lab() {
   const [scenarios,setScenarios]=useState([]);
   const [result,setResult]=useState(null);
   const [error,setError]=useState('');
+  const active = ['QUEUED','RUNNING'].includes(result?.status);
   useEffect(()=>{call('/lab/scenarios').then(setScenarios).catch(e=>setError(e.message));},[]);
   async function run(scenario) {
     setError('');setResult({scenario:scenario.id,status:'RUNNING'});
     try {
       let job=await call('/lab/scenarios/'+scenario.id,{method:'POST',headers:{'X-Skim-Runner':'1'}});
-      while(job.status==='RUNNING'){
+      while(['QUEUED','RUNNING'].includes(job.status)){
         await new Promise(resolve=>setTimeout(resolve,1200));
         job=await call('/lab/results/'+job.id); setResult(job);
       }
@@ -136,10 +137,10 @@ function Lab() {
   return <section><header className="page-title"><div><h1>Demo Lab</h1><p>Scénarios exécutés sur les services en cours de fonctionnement.</p></div></header>
     {error&&<p className="notice danger" role="alert">{error}</p>}
     <div className="lab-grid"><div className="sheet">{scenarios.map(scenario=><article className="scenario" key={scenario.id}>
-      <h2>{scenario.label}</h2><p>{scenario.preconditions.join(' · ')}</p><button disabled={result?.status==='RUNNING'} onClick={()=>run(scenario)}>Exécuter</button>
+      <h2>{scenario.label}</h2><p>{scenario.preconditions.join(' · ')}</p><button disabled={active} onClick={()=>run(scenario)}>Exécuter</button>
     </article>)}</div><div className="sheet results" aria-live="polite"><h2>Résultats</h2>
       {!result&&<p>Sélectionne un scénario pour afficher ses assertions.</p>}
-      {result&&<><p><span className={'tag '+result.status.toLowerCase()}>{result.status==='RUNNING'?'En cours':result.status}</span> {result.scenario}</p>
+      {result&&<><p><span className={'tag '+result.status.toLowerCase()}>{active?'En cours':result.status}</span> {result.scenario}</p>
         {result.error&&<p className="notice danger">{result.error}</p>}
         <ul className="assertions">{result.assertions?.map((item,i)=><li key={i}><span>{item.passed?'✓':'×'}</span>
           <div>{item.label}<small>Attendu {String(item.expected)} · Reçu {String(item.observed)}</small></div></li>)}</ul>

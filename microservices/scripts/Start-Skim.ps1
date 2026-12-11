@@ -29,13 +29,17 @@ if ($LocalBuild) {
     mvn.cmd -B -ntp -f (Join-Path $project 'pom.xml') -DskipTests package
     if ($LASTEXITCODE -ne 0) { throw 'Build Maven local de SKIM échoué.' }
     $compose += @('-f', (Join-Path $project 'compose.local.yaml'))
-    docker compose @compose rm -f --stop api-gateway registration-service school-service skier-service piste-service discovery-server config-server
-    if ($LASTEXITCODE -ne 0) { throw 'Actualisation des conteneurs Java échouée.' }
 } else {
     docker compose @compose build config-server
     if ($LASTEXITCODE -ne 0) { throw "Construction de l’image SKIM échouée." }
 }
-docker compose @compose up -d --no-build --wait --wait-timeout 540
+if ($LocalBuild -or $DemoFaults) {
+    docker compose @compose rm -f --stop api-gateway registration-service school-service skier-service piste-service discovery-server config-server
+    if ($LASTEXITCODE -ne 0) { throw 'Actualisation des conteneurs Java échouée.' }
+}
+$upOptions = @('-d','--no-build','--wait','--wait-timeout','540')
+if ($DemoFaults) { $upOptions += '--no-recreate' }
+docker compose @compose up @upOptions
 if ($LASTEXITCODE -ne 0) { throw 'Démarrage de la pile SKIM échoué.' }
 & (Join-Path $PSScriptRoot 'Test-Skim.ps1') -GatewayPort $GatewayPort -ReadinessOnly
 Write-Host "Swagger UI disponible sur http://127.0.0.1:$GatewayPort/swagger-ui.html"

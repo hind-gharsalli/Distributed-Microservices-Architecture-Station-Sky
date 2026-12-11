@@ -1,0 +1,25 @@
+services:
+  frontend:
+    profiles: [demo]
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: skim-frontend:local
+    environment:
+      SKIM_FRONTEND_PORT: ${SKIM_FRONTEND_PORT:-13000}
+      SKIM_GATEWAY_URL: http://api-gateway:18080
+    ports:
+      - '127.0.0.1:${SKIM_FRONTEND_PORT:-13000}:13000'
+    secrets: [skim_worker]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD-SHELL, 'wget -qO- --header "Host: 127.0.0.1:$${SKIM_FRONTEND_PORT}" http://127.0.0.1:13000/lab/status >/dev/null']
+      interval: 3s
+      retries: 10
+      timeout: 3s
+
+secrets:
+  skim_worker:
+    file: ./target/demo/worker-token
