@@ -1,0 +1,28 @@
+server:
+  port: 18081
+skim:
+  piste-instance: ${SKIM_PISTE_INSTANCE:local}
+  demo-faults: ${SKIM_DEMO_FAULTS:false}
+  demo-token: ${SKIM_DEMO_FAULT_TOKEN:}
+spring:
+  mvc:
+    problemdetails:
+      enabled: true
+  datasource:
+    url: ${SKIM_PISTE_JDBC_URL:jdbc:mysql://127.0.0.1:13316/skim_pistes}
+    username: ${SKIM_PISTE_DB_USER}
+    password: ${SKIM_PISTE_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+eureka:
+  instance:
+    hostname: ${SKIM_PISTE_HOSTNAME:127.0.0.1}
+    lease-renewal-interval-in-seconds: 5
+    lease-expiration-duration-in-seconds: 20
+  client:
+    fetch-registry: false
+    initial-instance-info-replication-interval-seconds: 5

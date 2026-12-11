@@ -1,0 +1,18 @@
+management:
+  tracing:
+    sampling:
+      probability: ${SKIM_TRACING_SAMPLE:0}
+    export:
+      zipkin:
+        endpoint: ${SKIM_ZIPKIN_ENDPOINT:http://127.0.0.1:19411/api/v2/spans}
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+eureka:
+  client:
+    service-url:
+      defaultZone: ${SKIM_EUREKA_URL:http://127.0.0.1:18761/eureka/}

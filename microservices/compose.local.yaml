@@ -1,0 +1,41 @@
+# Uses JARs built by Maven on the host. No application image is built.
+x-local: &local
+  image: ${SKIM_RUNTIME_IMAGE:-eclipse-temurin:21-jre-alpine}
+  pull_policy: missing
+  entrypoint: [java, -jar]
+  working_dir: /app
+
+services:
+  config-server:
+    <<: *local
+    build: !reset null
+    volumes:
+      - ./config-server/target/config-server.jar:/app/config-server.jar:ro
+  discovery-server:
+    <<: *local
+    volumes:
+      - ./discovery-server/target/discovery-server.jar:/app/discovery-server.jar:ro
+  api-gateway:
+    <<: *local
+    volumes:
+      - ./api-gateway/target/api-gateway.jar:/app/api-gateway.jar:ro
+  piste-service:
+    <<: *local
+    volumes:
+      - ./piste-service/target/piste-service.jar:/app/piste-service.jar:ro
+  piste-service-b:
+    <<: *local
+    volumes:
+      - ./piste-service/target/piste-service.jar:/app/piste-service.jar:ro
+  skier-service:
+    <<: *local
+    volumes:
+      - ./skier-service/target/skier-service.jar:/app/skier-service.jar:ro
+  school-service:
+    <<: *local
+    volumes:
+      - ./school-service/target/school-service.jar:/app/school-service.jar:ro
+  registration-service:
+    <<: *local
+    volumes:
+      - ./registration-service/target/registration-service.jar:/app/registration-service.jar:ro

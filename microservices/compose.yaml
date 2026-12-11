@@ -1,0 +1,320 @@
+name: skim-sprint1
+
+x-runtime: &runtime
+  image: skim-sprint2-runtime:local
+  pull_policy: never
+  environment: &client-environment
+    SKIM_CONFIG_URL: http://config-server:18888
+    SKIM_EUREKA_URL: http://discovery-server:18761/eureka/
+    JAVA_TOOL_OPTIONS: -Xms32m -Xmx256m -XX:ActiveProcessorCount=2
+    SKIM_TRACING_SAMPLE: ${SKIM_TRACING_SAMPLE:-0}
+    SKIM_ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+
+x-db: &database
+  image: mysql:8.4
+  command: [--innodb-redo-log-capacity=8388608, --skip-log-bin, --innodb-buffer-pool-size=67108864, --performance-schema=OFF]
+  healthcheck:
+    test:
+      - CMD-SHELL
+      - 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h127.0.0.1 -u"$$MYSQL_USER" "$$MYSQL_DATABASE" -Nse "SELECT 1" > /dev/null'
+    interval: 5s
+    timeout: 4s
+    retries: 18
+    start_period: 20s
+
+services:
+  config-server:
+    <<: *runtime
+    build: .
+    container_name: skim-s1-config
+    command: [config-server.jar]
+    healthcheck:
+      test: [CMD, wget, -qO-, 'http://127.0.0.1:18888/actuator/health']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+
+  discovery-server:
+    <<: *runtime
+    container_name: skim-s1-discovery
+    command: [discovery-server.jar]
+    ports:
+      - '127.0.0.1:18761:18761'
+    depends_on:
+      config-server:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -qO-, 'http://127.0.0.1:18761/actuator/health']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+
+  piste-db:
+    <<: *database
+    container_name: skim-s1-piste-db
+    environment:
+      MYSQL_DATABASE: skim_pistes
+      MYSQL_USER: skim_piste
+      MYSQL_PASSWORD: ${SKIM_PISTE_DB_PASSWORD:?Lancer scripts/Start-Skim.ps1}
+      MYSQL_ROOT_PASSWORD: ${SKIM_MYSQL_ROOT_PASSWORD:?Lancer scripts/Start-Skim.ps1}
+    volumes:
+      - piste-data:/var/lib/mysql
+    networks: [piste-data]
+
+  piste-service: &piste-app
+    <<: *runtime
+    container_name: skim-s1-piste
+    command: [piste-service.jar]
+    environment:
+      <<: *client-environment
+      SKIM_PISTE_HOSTNAME: piste-service
+      SKIM_PISTE_JDBC_URL: jdbc:mysql://piste-db:3306/skim_pistes
+      SKIM_PISTE_DB_USER: skim_piste
+      SKIM_PISTE_DB_PASSWORD: ${SKIM_PISTE_DB_PASSWORD:?Lancer scripts/Start-Skim.ps1}
+      SKIM_PISTE_INSTANCE: piste-a
+      SKIM_DEMO_FAULTS: ${SKIM_DEMO_FAULTS:-false}
+      SKIM_DEMO_FAULT_TOKEN: ${SKIM_DEMO_FAULT_TOKEN:-}
+    networks: [default, piste-data]
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+      piste-db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -qO-, 'http://127.0.0.1:18081/actuator/health']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 20s
+
+  piste-service-b:
+    <<: *piste-app
+    profiles: [scale]
+    container_name: skim-piste-b
+    environment:
+      <<: *client-environment
+      SKIM_PISTE_HOSTNAME: piste-service-b
+      SKIM_PISTE_INSTANCE: piste-b
+      SKIM_PISTE_JDBC_URL: jdbc:mysql://piste-db:3306/skim_pistes
+      SKIM_PISTE_DB_USER: skim_piste
+      SKIM_PISTE_DB_PASSWORD: ${SKIM_PISTE_DB_PASSWORD:?Lancer scripts/Start-Skim.ps1}
+
+  api-gateway:
+    <<: *runtime
+    container_name: skim-s1-gateway
+    command: [api-gateway.jar]
+    ports:
+      - '127.0.0.1:${SKIM_GATEWAY_PORT:-18080}:18080'
+    depends_on:
+      piste-service:
+        condition: service_healthy
+      skier-service:
+        condition: service_healthy
+      school-service:
+        condition: service_healthy
+      registration-service:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -qO-, 'http://127.0.0.1:18080/actuator/health']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+
+  skier-db:
+    <<: *database
+    container_name: skim-s2-skier-db
+    environment:
+      MYSQL_DATABASE: skim_skiers
+      MYSQL_USER: skim_skier
+      MYSQL_PASSWORD: ${SKIM_SKIER_DB_PASSWORD:?Lancer scripts/Start-Skim.ps1}
+      MYSQL_ROOT_PASSWORD: ${SKIM_SKIER_ROOT_PASSWORD:?Lancer scripts/Start-Skim.ps1}
+    volumes:
+      - skier-data:/var/lib/mysql
+    networks: [skier-data]
+
+  skier-service:
+    <<: *runtime
+    container_name: skim-s2-skier
+    command: [skier-service.jar]
+    environment:
+      <<: *client-environment
+      SKIM_SKIER_HOSTNAME: skier-service
+      SKIM_SKIER_JDBC_URL: jdbc:mysql://skier-db:3306/skim_skiers
+      SKIM_SKIER_DB_USER: skim_skier
+      SKIM_SKIER_DB_PASSWORD: ${SKIM_SKIER_DB_PASSWORD:?Lancer scripts/Start-Skim.ps1}
+    networks: [default, skier-data]
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+      skier-db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -qO-, 'http://127.0.0.1:18082/actuator/health']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 20s
+
+  school-db:
+    <<: *database
+    container_name: skim-s2-school-db
+    environment:
+      MYSQL_DATABASE: skim_school
+      MYSQL_USER: skim_school
+      MYSQL_PASSWORD: ${SKIM_SCHOOL_DB_PASSWORD:?Lancer scripts/Start-Skim.ps1}
+      MYSQL_ROOT_PASSWORD: ${SKIM_SCHOOL_ROOT_PASSWORD:?Lancer scripts/Start-Skim.ps1}
+    volumes:
+      - school-data:/var/lib/mysql
+    networks: [school-data]
+
+  school-service:
+    <<: *runtime
+    container_name: skim-s2-school
+    command: [school-service.jar]
+    environment:
+      <<: *client-environment
+      SKIM_SCHOOL_HOSTNAME: school-service
+      SKIM_SCHOOL_JDBC_URL: jdbc:mysql://school-db:3306/skim_school
+      SKIM_SCHOOL_DB_USER: skim_school
+      SKIM_SCHOOL_DB_PASSWORD: ${SKIM_SCHOOL_DB_PASSWORD:?Lancer scripts/Start-Skim.ps1}
+    networks: [default, school-data]
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+      school-db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -qO-, 'http://127.0.0.1:18083/actuator/health']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 20s
+
+  axon-server:
+    image: axoniq/axonserver:2025.2.0
+    hostname: axon-server
+    environment:
+      AXONIQ_AXONSERVER_STANDALONE: 'true'
+      AXONIQ_AXONSERVER_NAME: skim-axon
+      AXONIQ_AXONSERVER_HOSTNAME: axon-server
+      JAVA_TOOL_OPTIONS: -Xms128m -Xmx512m -XX:ActiveProcessorCount=2
+    ports:
+      - '127.0.0.1:18024:8024'
+    volumes:
+      - axon-store:/axonserver/data
+      - axon-streams:/axonserver/events
+      - axon-logs:/axonserver/log
+    healthcheck:
+      test: [CMD, curl, -fsS, 'http://localhost:8024/actuator/health']
+      interval: 5s
+      timeout: 4s
+      retries: 24
+      start_period: 30s
+
+  registration-db:
+    <<: *database
+    environment:
+      MYSQL_DATABASE: skim_registrations
+      MYSQL_USER: skim_registration
+      MYSQL_PASSWORD: ${SKIM_REGISTRATION_DB_PASSWORD:-}
+      MYSQL_ROOT_PASSWORD: ${SKIM_REGISTRATION_ROOT_PASSWORD:-}
+    volumes:
+      - registration-data:/var/lib/mysql
+    networks: [registration-data]
+
+  registration-service:
+    <<: *runtime
+    command: [registration-service.jar]
+    environment:
+      <<: *client-environment
+      SKIM_REGISTRATION_HOSTNAME: registration-service
+      SKIM_REGISTRATION_JDBC_URL: jdbc:mysql://registration-db:3306/skim_registrations
+      SKIM_REGISTRATION_DB_USER: skim_registration
+      SKIM_REGISTRATION_DB_PASSWORD: ${SKIM_REGISTRATION_DB_PASSWORD:-}
+      SKIM_AXON_SERVERS: axon-server:8124
+    networks: [default, registration-data]
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+      registration-db:
+        condition: service_healthy
+      axon-server:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -qO-, 'http://127.0.0.1:18084/actuator/health']
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 30s
+
+  zipkin:
+    image: openzipkin/zipkin:3.6.1
+    profiles: [observability]
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx256m -XX:ActiveProcessorCount=2
+    ports:
+      - '127.0.0.1:19411:9411'
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [observability]
+    ports:
+      - '127.0.0.1:19090:9090'
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - metrics-data:/prometheus
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    profiles: [observability]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: 'true'
+    ports:
+      - '127.0.0.1:13001:3000'
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/skim-dashboards:ro
+      - grafana-data:/var/lib/grafana
+
+  sonarqube:
+    image: sonarqube:community
+    profiles: [quality]
+    ports:
+      - '127.0.0.1:19000:9000'
+    volumes:
+      - sonar-data:/opt/sonarqube/data
+
+networks:
+  default:
+    name: skim-s1-app
+  piste-data:
+    name: skim-s1-piste-data
+    internal: true
+  skier-data:
+    name: skim-s2-skier-data
+    internal: true
+  school-data:
+    name: skim-s2-school-data
+    internal: true
+  registration-data:
+    internal: true
+
+volumes:
+  piste-data:
+    name: skim-s1-piste-mysql
+  skier-data:
+    name: skim-s2-skier-mysql
+  school-data:
+    name: skim-s2-school-mysql
+  registration-data:
+  axon-store:
+  axon-streams:
+  axon-logs:
+  metrics-data:
+  grafana-data:
+  sonar-data:

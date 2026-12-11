@@ -39,3 +39,15 @@ target/
 
 # Local environment
 .env
+.env.*
+!.env.example
+.codex/
+.agents/
+*.log
+*.dump
+*.tfstate*
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/

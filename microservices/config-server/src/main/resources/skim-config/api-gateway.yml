@@ -1,0 +1,70 @@
+server:
+  port: 18080
+spring:
+  reactor:
+    context-propagation: auto
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 2000
+            response-timeout: 12s
+          routes:
+            - id: pistes
+              uri: lb://piste-service
+              predicates:
+                - Path=/api/v1/pistes,/api/v1/pistes/**
+            - id: pistes-openapi
+              uri: lb://piste-service
+              predicates:
+                - Path=/openapi/pistes
+              filters:
+                - SetPath=/v3/api-docs
+            - id: skieurs-abonnements
+              uri: lb://skier-service
+              predicates:
+                - Path=/api/v1/skiers,/api/v1/skiers/**,/api/v1/subscriptions,/api/v1/subscriptions/**
+            - id: skieurs-openapi
+              uri: lb://skier-service
+              predicates:
+                - Path=/openapi/skiers
+              filters:
+                - SetPath=/v3/api-docs
+            - id: inscriptions
+              uri: lb://registration-service
+              predicates:
+                - Path=/api/v1/registrations,/api/v1/registrations/**,/api/v1/registration-drafts,/api/v1/registration-drafts/**,/api/v1/instructors/*/registration-weeks
+            - id: inscriptions-openapi
+              uri: lb://registration-service
+              predicates:
+                - Path=/openapi/registrations
+              filters:
+                - SetPath=/v3/api-docs
+            - id: ecole
+              uri: lb://school-service
+              predicates:
+                - Path=/api/v1/courses,/api/v1/courses/**,/api/v1/instructors,/api/v1/instructors/**
+            - id: ecole-openapi
+              uri: lb://school-service
+              predicates:
+                - Path=/openapi/school
+              filters:
+                - SetPath=/v3/api-docs
+eureka:
+  client:
+    register-with-eureka: false
+    registry-fetch-interval-seconds: 5
+springdoc:
+  swagger-ui:
+    urls:
+      - name: Pistes
+        url: /openapi/pistes
+      - name: Skieurs et abonnements
+        url: /openapi/skiers
+      - name: École
+        url: /openapi/school
+      - name: Inscriptions
+        url: /openapi/registrations
+    urls-primary-name: Pistes
+    disable-swagger-default-url: true

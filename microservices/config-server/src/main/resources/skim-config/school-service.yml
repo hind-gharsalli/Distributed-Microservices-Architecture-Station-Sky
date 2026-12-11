@@ -1,0 +1,23 @@
+server:
+  port: 18083
+spring:
+  mvc:
+    problemdetails:
+      enabled: true
+  datasource:
+    url: ${SKIM_SCHOOL_JDBC_URL:jdbc:mysql://127.0.0.1:13319/skim_school}
+    username: ${SKIM_SCHOOL_DB_USER}
+    password: ${SKIM_SCHOOL_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+eureka:
+  instance:
+    hostname: ${SKIM_SCHOOL_HOSTNAME:127.0.0.1}
+    lease-renewal-interval-in-seconds: 5
+    lease-expiration-duration-in-seconds: 20
+  client:
+    fetch-registry: false
+    registry-fetch-interval-seconds: 5
+    initial-instance-info-replication-interval-seconds: 5
