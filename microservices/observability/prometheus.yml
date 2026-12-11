@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 5s
+scrape_configs:
+  - job_name: station-ski
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - api-gateway:18080
+          - piste-service:18081
+          - skier-service:18082
+          - school-service:18083
+          - registration-service:18084
