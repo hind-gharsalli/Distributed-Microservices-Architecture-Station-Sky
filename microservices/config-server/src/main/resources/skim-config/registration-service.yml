@@ -1,0 +1,36 @@
+server:
+  port: 18084
+spring:
+  mvc:
+    problemdetails:
+      enabled: true
+  datasource:
+    url: ${SKIM_REGISTRATION_JDBC_URL:jdbc:mysql://127.0.0.1:13320/skim_registrations}
+    username: ${SKIM_REGISTRATION_DB_USER}
+    password: ${SKIM_REGISTRATION_DB_PASSWORD}
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 1200
+            readTimeout: 2000
+eureka:
+  instance:
+    hostname: ${SKIM_REGISTRATION_HOSTNAME:127.0.0.1}
+    lease-renewal-interval-in-seconds: 5
+  client:
+    registry-fetch-interval-seconds: 5
+    initial-instance-info-replication-interval-seconds: 5
+axon:
+  axonserver:
+    servers: ${SKIM_AXON_SERVERS:127.0.0.1:8124}
+  serializer:
+    general: jackson
+    events: jackson
+    messages: jackson
+  eventhandling:
+    processors:
+      registration-projections:
+        mode: tracking
+        thread-count: 1

@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: registration-service
+  config:
+    import: "configserver:${SKIM_CONFIG_URL:http://127.0.0.1:18888}"
