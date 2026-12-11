@@ -1,0 +1,21 @@
+{
+  "name": "station-ski-demo",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "vite build",
+    "start": "node runner.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  },
+  "devDependencies": {
+    "vite": "7.3.1"
+  }
+}

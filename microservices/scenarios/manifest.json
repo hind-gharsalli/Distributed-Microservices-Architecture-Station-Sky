@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "scenarios": [
+    {
+      "id": "skiers.piste-assignment",
+      "label": "Affecter une piste à un skieur avec panne et reprise",
+      "preconditions": ["Pile Compose SKIM active", "Gateway accessible sur la boucle locale", "Autorisation de suspendre le conteneur piste-service du projet SKIM"],
+      "expected": ["201 et 200 sur le skieur", "204 et une seule ligne d’affectation en MySQL", "404 pour une piste inconnue", "409 pour une piste archivée", "503 pendant la panne, sans écriture", "204 après reprise"]
+    },
+    {
+      "id": "school.course-instructor",
+      "label": "Créer, affecter et retrouver un cours avec son moniteur",
+      "preconditions": ["Pile Compose SKIM active", "Gateway accessible sur la boucle locale"],
+      "expected": ["201 pour le cours et le moniteur", "200 avec le lien persisté", "204 pour la réaffectation", "404 pour un cours inexistant", "400 pour un support invalide", "Lien MySQL local vérifié"]
+    },
+    {
+      "id": "registrations.capacity-cqrs",
+      "label": "Inscriptions, dernière place et projection CQRS",
+      "preconditions": ["Gateway, MySQL Inscriptions et Axon Server actifs"],
+      "expected": ["Rejeu idempotent", "Dernière place attribuée une seule fois", "Projection MySQL et planning vérifiés"]
+    },
+    {
+      "id": "resilience.piste-faults",
+      "label": "Pannes, retry, circuit breaker et quota",
+      "preconditions": ["Pile lancée avec DemoFaults", "Une seule instance de Pistes"],
+      "expected": ["Retry borné", "Fallback 503", "Rejets du circuit", "429 en rafale", "Rétablissement réseau et MySQL"]
+    },
+    {
+      "id": "pistes.two-instance-balance",
+      "label": "Répartir les lectures de pistes sur deux instances",
+      "preconditions": ["Instance Pistes et Gateway actives", "Profil Compose scale disponible"],
+      "expected": ["La réplique démarre et partage la base Pistes", "Les réponses Gateway proviennent de deux instances", "La réplique est arrêtée à la fin du scénario"]
+    },
+    {
+      "id": "observability.distributed-trace",
+      "label": "Vérifier une trace et les métriques des services",
+      "preconditions": ["Profil Observability actif"],
+      "expected": ["Trace commune aux trois services", "Cinq cibles Prometheus", "Dashboard Grafana chargé"]
+    }
+  ]
+}

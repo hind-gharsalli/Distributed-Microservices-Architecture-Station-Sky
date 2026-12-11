@@ -1,4 +1,5 @@
 ﻿function Invoke-Api([string]$Method, [string]$Path, $Body = $null) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
     $request = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::new($Method), "$baseUrl$Path")
     try {
         if ($null -ne $Body) {
@@ -7,6 +8,9 @@
         }
         $response = $http.SendAsync($request).GetAwaiter().GetResult()
         try {
+            if ($null -ne $requests) {
+                $requests.Add(@{method=$Method; path=$Path; status=[int]$response.StatusCode; elapsedMs=$timer.ElapsedMilliseconds})
+            }
             $text = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
             [pscustomobject]@{
                 Code = [int]$response.StatusCode

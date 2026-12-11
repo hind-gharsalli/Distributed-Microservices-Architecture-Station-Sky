@@ -7,6 +7,7 @@ $project = Split-Path -Parent $PSScriptRoot
 $compose = @('--env-file', (Join-Path $project '.env'), '-f', (Join-Path $project 'compose.yaml'))
 $baseUrl = "http://127.0.0.1:$GatewayPort"
 $checks = [System.Collections.Generic.List[object]]::new()
+$requests = [System.Collections.Generic.List[object]]::new()
 $http = [System.Net.Http.HttpClient]::new()
 $http.Timeout = [TimeSpan]::FromSeconds(20)
 $name = 'Enrollment-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
@@ -20,13 +21,15 @@ function New-Command([long]$Skier, [long]$Course, [string]$Week, [string]$Key, [
     $request.Headers.Add('Idempotency-Key', $Key)
     $request.Content = [Net.Http.StringContent]::new((@{skierId=$Skier; courseId=$Course; week=$Week} | ConvertTo-Json -Compress),
         [Text.Encoding]::UTF8, 'application/json')
-    return @{request=$request; task=$http.SendAsync($request)}
+    return @{request=$request; task=$http.SendAsync($request); path=$Path; timer=[Diagnostics.Stopwatch]::StartNew()}
 }
 
 function Complete-Command($Pending) {
     try {
         $response = $Pending.task.GetAwaiter().GetResult()
         try {
+            $requests.Add(@{method=$Pending.request.Method.Method; path=$Pending.path; status=[int]$response.StatusCode;
+                elapsedMs=$Pending.timer.ElapsedMilliseconds})
             return @{Code=[int]$response.StatusCode; Json=($response.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json)}
         } finally { $response.Dispose() }
     } finally { $Pending.request.Dispose() }
@@ -95,6 +98,6 @@ try {
 } finally { $http.Dispose() }
 
 [ordered]@{schemaVersion=1; scenario='registrations.capacity-cqrs'; status=if ($failure) {'FAIL'} else {'PASS'};
-    assertions=$checks.ToArray(); resources=@{courseId=$courseId; registrationId=$first}; error=$failure} | ConvertTo-Json -Depth 8
+    assertions=$checks.ToArray(); requests=$requests.ToArray(); resources=@{courseId=$courseId; registrationId=$first}; error=$failure} | ConvertTo-Json -Depth 8
 if ($failure) { exit 1 }
 exit 0

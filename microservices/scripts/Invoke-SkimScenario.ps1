@@ -10,6 +10,7 @@ $project = Split-Path -Parent $PSScriptRoot
 $compose = @('--env-file', (Join-Path $project '.env'), '-f', (Join-Path $project 'compose.yaml'))
 $baseUrl = "http://127.0.0.1:$GatewayPort"
 $checks = [System.Collections.Generic.List[object]]::new()
+$requests = [System.Collections.Generic.List[object]]::new()
 $http = [System.Net.Http.HttpClient]::new()
 $http.Timeout = [TimeSpan]::FromSeconds(10)
 $refs = [ordered]@{}
@@ -164,6 +165,7 @@ $result = [ordered]@{
     scenario = $Scenario
     status = if ($null -eq $failure) { 'PASS' } else { 'FAIL' }
     assertions = $checks.ToArray()
+    requests = $requests.ToArray()
     resources = $refs
     error = $failure
 }
