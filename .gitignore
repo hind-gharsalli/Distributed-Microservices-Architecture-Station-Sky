@@ -51,3 +51,5 @@ dist/
 coverage/
 playwright-report/
 test-results/
+.sonar/
+.scannerwork/
