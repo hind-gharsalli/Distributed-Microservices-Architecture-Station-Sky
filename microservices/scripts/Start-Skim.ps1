@@ -33,9 +33,18 @@ if ($LocalBuild) {
     docker compose @compose build config-server
     if ($LASTEXITCODE -ne 0) { throw "Construction de l’image SKIM échouée." }
 }
+$applications = @('api-gateway','registration-service','school-service','skier-service','piste-service','discovery-server','config-server')
 if ($LocalBuild -or $DemoFaults) {
-    docker compose @compose rm -f --stop api-gateway registration-service school-service skier-service piste-service discovery-server config-server
+    docker compose @compose --profile scale rm -f --stop @applications piste-service-b
     if ($LASTEXITCODE -ne 0) { throw 'Actualisation des conteneurs Java échouée.' }
+}
+if ($LocalBuild) {
+    # Running containers must read a stable copy while Maven replaces target JARs.
+    $runtime = Join-Path $project 'target/runtime'
+    New-Item -ItemType Directory -Path $runtime -Force | Out-Null
+    foreach ($app in $applications) {
+        Copy-Item -LiteralPath (Join-Path $project "$app/target/$app.jar") -Destination $runtime -Force
+    }
 }
 $upOptions = @('-d','--no-build','--wait','--wait-timeout','540')
 if ($DemoFaults) { $upOptions += '--no-recreate' }
