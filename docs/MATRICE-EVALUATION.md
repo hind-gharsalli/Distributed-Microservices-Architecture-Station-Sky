@@ -40,7 +40,7 @@ L’énoncé DS Architecture des composants compte trois pages. La grille offici
 | Frontend React | PASS | Build Docker Node 22, navigation, quatre écrans métier et proxy de la Gateway. Aucun runtime Node local requis. |
 | Demo Lab | PASS | Scénarios attachés aux boutons, worker PowerShell à liste blanche, rapport HTTP et SQL, liens vers les métriques et la trace. |
 | Tests et JaCoCo | PASS | Tests JUnit, Mockito, Axon, MySQL, frontend, Newman et scénarios. Mesures réelles dans le guide de soutenance. |
-| SonarQube | PASS | Analyse locale avec Quality Gate documenté dans le guide. |
+| SonarQube | PARTIEL | Analyse locale exécutée. Le Quality Gate a signalé une couverture insuffisante du code nouveau. Seuil et résultats dans le guide. |
 | CI/CD | PARTIEL | Workflow GitHub de build, tests et archivage des livrables sur `main`. Exécution hébergée liée à la publication autorisée. |
 | Reprise historique et authentification de production | PARTIEL | 30 routes historiques dans le monolithe. Reprise et bascule des données à valider séparément. La sécurité actuelle cible la démonstration locale. |
 

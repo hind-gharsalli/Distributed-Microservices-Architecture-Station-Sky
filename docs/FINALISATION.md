@@ -72,7 +72,7 @@ Pour tester la qualité Java séparément, utiliser `Test-SkimQuality.ps1` avec 
 | Vérification exécutée | Résultat observé |
 | --- | --- |
 | Monolithe Java 8/H2 | 85 tests réussis, dont la présence des 30 routes. La même suite a réussi sur l’export nettoyé. |
-| Réacteur Java 21 | 8 tests Inscriptions et 2 tests de sécurité Gateway réussis. |
+| Réacteur Java 21 | 8 tests Inscriptions, 3 tests Gateway et 2 tests du client Pistes réussis. Les tests ciblés ajoutés après `verify` couvrent le quota, le retry, le circuit et le fallback. |
 | Pistes sur MySQL | 3 tests d’intégration réussis. |
 | Gateway et contrat OpenAPI | `POST 201`, `GET 200` et `POST 400` pour une longueur négative. Swagger UI et OpenAPI vérifiés. |
 | Scénarios Sprint 2 sous Windows PowerShell 5.1 | 47 assertions Skieurs–Pistes et 27 École réussies. |
@@ -83,7 +83,7 @@ Pour tester la qualité Java séparément, utiliser `Test-SkimQuality.ps1` avec 
 | Collection Postman | 4 requêtes et 7 assertions réussies via Newman dans Docker. |
 | React et Demo Runner | Build dans `node:22-alpine` et deux tests du protocole réussis. Le bouton École a rendu `PASS` dans le navigateur avec 27 assertions et 15 requêtes. |
 | JaCoCo | Rapport Inscriptions généré, 67 lignes couvertes sur 193 (34,72 %) et 26 branches sur 64 (40,63 %). Les scripts de bout en bout ne sont pas comptés dans ce rapport unitaire. |
-| SonarQube local | Analyse exécutée sur Community Build 26.12.0.136340. Quality Gate `PASSED`. |
+| SonarQube local | Deux analyses exécutées sur Community Build 26.12.0.136340. Les tests ciblés ont fait progresser la couverture du code nouveau de 16,9 % à 27,5 %. Le Quality Gate reste en échec pour le seuil de 80 %. La duplication est à 0 % et SonarQube ne signale aucune nouvelle violation. |
 | Conservation des données | Identifiants des conteneurs MySQL et Axon vérifiés avant et après le rechargement des applications. La pile finale reste disponible pour la soutenance. |
 | GitHub Actions | Workflow versionné. Exécution hébergée en attente de publication. |
 
