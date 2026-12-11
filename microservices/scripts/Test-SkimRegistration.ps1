@@ -69,6 +69,8 @@ try {
     Assert-Value 'One winner for the sixth seat' (($competing.Code | Sort-Object) -join ',') '201,409'
     Assert-Value 'The loser is rejected for capacity' (($competing | Where-Object Code -eq 409).Json.code) 'COURSE_FULL'
     Assert-Value 'Exactly six rows in MySQL' (Read-Sql 'registration-db' "SELECT COUNT(*) FROM registration WHERE course_id=$courseId AND iso_year=2027 AND iso_week=10 AND state='CONFIRMED';") 6
+    Confirm-Status 'Same skier and week in a different ISO year' (Complete-Command (New-Command $ids[0] $courseId '2028-W10' "$name-next-year")) 201 | Out-Null
+    Assert-Value 'MySQL preserves both ISO years' (Read-Sql 'registration-db' "SELECT COUNT(DISTINCT iso_year) FROM registration WHERE skier_id=$($ids[0]) AND course_id=$courseId AND iso_week=10;") 2
 
     $pendingA = New-Command $ids[0] $courseId '2027-W11' "$name-shared"
     $pendingB = New-Command $ids[0] $courseId '2027-W11' "$name-shared"

@@ -1,5 +1,6 @@
 package tn.station.ski.registration;
 
+import feign.FeignException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -53,6 +54,33 @@ class RegistrationTest {
         var clock = Clock.fixed(Instant.parse("2026-12-11T12:00:00Z"), ZoneOffset.UTC);
         new RegistrationService(store, skiers, school, clock).confirm("key", 1, 2, "2027-W01", null);
         verify(store).confirm(eq("key"), anyString(), eq(1L), eq(2L), eq(new IsoWeek(2027, 1)), isNull(), eq(6));
+    }
+
+    @Test
+    void aMissingCourseOrAnUnavailableDirectoryPreventsAReservation() {
+        var store = mock(RegistrationStore.class);
+        var skiers = mock(SkierDirectory.class);
+        var school = mock(SchoolDirectory.class);
+        var service = new RegistrationService(store, skiers, school, Clock.systemUTC());
+        var missing = mock(FeignException.class);
+        var unavailable = mock(FeignException.class);
+        when(missing.status()).thenReturn(404);
+        when(unavailable.status()).thenReturn(503);
+        when(school.policy(2)).thenThrow(missing, unavailable);
+
+        assertThatThrownBy(() -> service.confirm("key", 1, 2, "2027-W01", null))
+                .isInstanceOfSatisfying(RegistrationProblem.class, problem -> {
+                    assertThat(problem.getStatusCode().value()).isEqualTo(404);
+                    assertThat(problem.getBody().getDetail()).isEqualTo("Référence introuvable");
+                });
+        assertThatThrownBy(() -> service.confirm("key", 1, 2, "2027-W01", null))
+                .isInstanceOfSatisfying(RegistrationProblem.class, problem -> {
+                    assertThat(problem.getStatusCode().value()).isEqualTo(503);
+                    assertThat(problem.getBody().getDetail()).isEqualTo("Référentiel indisponible");
+                });
+        verify(store, times(2)).replay(eq("key"), anyString());
+        verifyNoMoreInteractions(store);
+        verifyNoInteractions(skiers);
     }
 
     @Test
