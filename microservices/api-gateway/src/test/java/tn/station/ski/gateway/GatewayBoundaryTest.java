@@ -1,5 +1,6 @@
 package tn.station.ski.gateway;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -28,6 +29,25 @@ class GatewayBoundaryTest {
         assertThat(status(MockServerHttpRequest.post("http://127.0.0.1:18080/api/v1/pistes")
                 .header(HttpHeaders.HOST, "127.0.0.1:18080").header(HttpHeaders.ORIGIN, "https://example.invalid")))
                 .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void capsTheCatalogueAndLeavesOtherRoutesAvailable() {
+        var limiter = new CatalogueRateLimit(new SimpleMeterRegistry(), 5, 60_000);
+        for (int request = 0; request < 6; request++) {
+            var exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/v1/pistes").build());
+            limiter.filter(exchange, accepted -> {
+                accepted.getResponse().setStatusCode(HttpStatus.OK);
+                return Mono.empty();
+            }).block();
+            assertThat(exchange.getResponse().getStatusCode()).isEqualTo(request < 5 ? HttpStatus.OK : HttpStatus.TOO_MANY_REQUESTS);
+        }
+        var details = MockServerWebExchange.from(MockServerHttpRequest.get("/api/v1/pistes/1").build());
+        limiter.filter(details, accepted -> {
+            accepted.getResponse().setStatusCode(HttpStatus.OK);
+            return Mono.empty();
+        }).block();
+        assertThat(details.getResponse().getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
     private HttpStatus status(MockServerHttpRequest.BaseBuilder<?> request) {
