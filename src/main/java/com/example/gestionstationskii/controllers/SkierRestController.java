@@ -1,0 +1,71 @@
+package com.example.gestionstationskii.controllers;
+
+import com.example.gestionstationskii.dto.SkierDTO;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.modelmapper.ModelMapper;
+import org.springframework.web.bind.annotation.*;
+import com.example.gestionstationskii.services.*;
+import com.example.gestionstationskii.entities.*;
+
+import java.util.List;
+
+@Tag(name = "\uD83C\uDFC2 Skier Management")
+@RestController
+@RequestMapping("/skier")
+@RequiredArgsConstructor
+public class SkierRestController {
+
+    private final ISkierServices skierServices;
+    private final ModelMapper modelMapper;
+
+    @Operation(description = "Add Skier")
+    @PostMapping("/add")
+    public Skier addSkier(@RequestBody SkierDTO skierDTO){
+        return  skierServices.addSkier(modelMapper.map(skierDTO, Skier.class));
+    }
+
+    @Operation(description = "Add Skier And Assign To Course")
+    @PostMapping("/addAndAssign/{numCourse}")
+    public Skier addSkierAndAssignToCourse(@RequestBody SkierDTO skierDTO,
+                                           @PathVariable("numCourse") Long numCourse){
+        return  skierServices.addSkierAndAssignToCourse(modelMapper.map(skierDTO, Skier.class),numCourse);
+    }
+    @Operation(description = "Assign Skier To Subscription")
+    @PutMapping("/assignToSub/{numSkier}/{numSub}")
+    public Skier assignToSubscription(@PathVariable("numSkier")Long numSkier,
+                               @PathVariable("numSub") Long numSub){
+        return skierServices.assignSkierToSubscription(numSkier, numSub);
+    }
+
+    @Operation(description = "Assign Skier To Piste")
+    @PutMapping("/assignToPiste/{numSkier}/{numPiste}")
+    public Skier assignToPiste(@PathVariable("numSkier")Long numSkier,
+                               @PathVariable("numPiste") Long numPiste){
+        return skierServices.assignSkierToPiste(numSkier,numPiste);
+    }
+    @Operation(description = "retrieve Skiers By Subscription Type")
+    @GetMapping("/getSkiersBySubscription")
+    public List<Skier> retrieveSkiersBySubscriptionType(TypeSubscription typeSubscription) {
+        return skierServices.retrieveSkiersBySubscriptionType(typeSubscription);
+    }
+    @Operation(description = "Retrieve Skier by Id")
+    @GetMapping("/get/{id-skier}")
+    public Skier getById(@PathVariable("id-skier") Long numSkier){
+        return skierServices.retrieveSkier(numSkier);
+    }
+
+    @Operation(description = "Delete Skier by Id")
+    @DeleteMapping("/delete/{id-skier}")
+    public void deleteById(@PathVariable("id-skier") Long numSkier){
+        skierServices.removeSkier(numSkier);
+    }
+
+    @Operation(description = "Retrieve all Skiers")
+    @GetMapping("/all")
+    public List<Skier> getAllSkiers(){
+        return skierServices.retrieveAllSkiers();
+    }
+
+}
