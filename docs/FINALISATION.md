@@ -30,24 +30,41 @@ La réservation, la réponse rejouable et l’entrée d’outbox sont écrites d
 
 Skieurs utilise Resilience4j sur la lecture Feign de Pistes. Une panne du référentiel déclenche jusqu’à trois tentatives espacées de 500 ms, suivies de `503 PISTE_UNAVAILABLE` si le référentiel reste indisponible ou le circuit est ouvert. Une piste inconnue et une piste archivée gardent respectivement `404` et `409`. Le catalogue public `GET /api/v1/pistes` est limité à cinq requêtes par seconde par Gateway. Le scénario de répartition ajoute une deuxième instance de Pistes et vérifie les deux identifiants dans les réponses.
 
-Le Demo Lab n’écoute que sur la boucle locale, vérifie l’origine des actions et limite leur exécution à des scripts prédéfinis. Le profil de fautes ne devient actif qu’avec `-DemoFaults`. Les modes de réponse invalide et de latence de six secondes expirent automatiquement. Les scripts restaurent les réseaux et services utilisés pour les pannes. La démonstration enregistre les codes HTTP et des assertions SQL, avec des liens vers Grafana et les traces Zipkin. Les bases et les interfaces d’administration Docker demeurent isolées du frontend.
+Le navigateur communique avec Node dans le conteneur `frontend`, publié sur la boucle locale. L’image construit React et embarque le manifeste au chemin relatif attendu. Sur Windows, un worker PowerShell récupère un identifiant de scénario via une requête sortante authentifiée et exécute le script correspondant dans sa propre liste blanche. Le conteneur ne reçoit ni socket Docker ni accès aux fichiers du worker. Le jeton transite par un secret Compose et le fichier local est ignoré par Git. Le verdict `PASS` exige un code de sortie nul, un rapport JSON du scénario attendu et des assertions réussies. L’arrêt attend le rapport du scénario actif pour laisser ses blocs de restauration s’exécuter.
+
+Le profil de fautes ne devient actif qu’avec `-DemoFaults`. Les modes de réponse invalide et de latence de six secondes expirent automatiquement. Les scripts restaurent les réseaux et services utilisés pour les pannes. La démonstration enregistre les codes HTTP et des assertions SQL, avec des liens vers Grafana et les traces Zipkin. La Gateway limite les hôtes et origines au périmètre local. Ses routes publiques excluent les endpoints interservices.
 
 ## Procédure de soutenance
 
 ```powershell
 .\microservices\scripts\Start-SkimDemo.ps1 -LocalBuild
-.\microservices\scripts\Test-SkimFinal.ps1 -LocalBuild
-.\microservices\scripts\Stop-SkimDemo.ps1
 ```
 
-Depuis React sur `http://127.0.0.1:13000`, ouvrir **Demo Lab** puis lancer Inscriptions et la projection CQRS. Lancer ensuite Résilience, Répartition et Trace distribuée. Chaque scénario propose un verdict et les observations associées. Les adresses Swagger, Eureka, Axon, métriques et qualité figurent dans le [README](../README.md).
+Le démarrage utilise Docker Desktop et Windows PowerShell. `-LocalBuild` utilise Maven et Java 21. L’image frontend fournit Node.js. Après la démonstration, exécuter `.\microservices\scripts\Stop-SkimDemo.ps1` pour arrêter SKIM et conserver les volumes.
+
+```powershell
+.\microservices\scripts\Test-SkimDemo.ps1
+.\microservices\scripts\Test-SkimFinal.ps1 -LocalBuild
+```
+
+Depuis React sur `http://127.0.0.1:13000`, ouvrir **Demo Lab**, lancer **Inscriptions** et montrer la dernière place, le doublon, le rejeu et la projection. Enchaîner avec **Résilience**, puis **Répartition** et **Trace distribuée**. Montrer dans Zipkin le même identifiant entre Gateway, Skieurs et Pistes. Le test `Test-Skim.ps1` montre aussi une création de piste réussie et une longueur négative rejetée. Les adresses Swagger, Eureka, Axon, métriques et qualité figurent dans le [README](../README.md).
+
+### Préparation de l’oral
+
+| Question | Élément à montrer |
+| --- | --- |
+| D’où viennent les paramètres et les instances ? | Les profils de Config Server et les enregistrements Eureka. Le client utilise `lb://piste-service` et la Gateway sélectionne une instance. |
+| Pourquoi Retry et Circuit Breaker coexistent-ils ? | Retry absorbe un échec transitoire. Le disjoncteur s’ouvre quand les échecs persistent. Le fallback renvoie `503` et préserve l’affectation. La Gateway applique indépendamment le quota du catalogue. |
+| Comment éviter une surréservation ? | La transaction MySQL verrouille la session cours et semaine. Une contrainte unique protège le doublon métier. La clé de commande stocke la réponse à rejouer. |
+| Où voit-on la séparation CQRS ? | La réservation est confirmée dans le modèle d’écriture. L’outbox transmet une commande Axon. L’événement déclenche la projection, consultée par une requête distincte via `QueryGateway`. |
+| Quelle est la différence entre métriques et traces ? | Prometheus collecte des mesures agrégées, tandis que Zipkin suit les étapes d’une requête individuelle. |
 
 Pour tester la qualité Java séparément, utiliser `Test-SkimQuality.ps1` avec `JAVA_HOME` sur le JDK 21. `-Analyze` active le profil SonarQube et utilise le jeton local `SONAR_TOKEN` fourni à la session. Le workflow GitHub est versionné sous `.github/workflows/skim.yml`. Son étape Sonar utilise l’hôte et le jeton configurés dans GitHub.
 
 ## Diagnostic et validation
 
 - La requête SQL des scénarios Sprint 2 passe par l’entrée standard de MySQL sous Windows PowerShell 5.1. L’utilisateur, le schéma et le mot de passe sont récupérés à l’intérieur du conteneur.
-- Docker recrée les conteneurs applicatifs après un build local afin d’ouvrir les nouveaux JAR montés. Axon Server utilise un nom de nœud stable et les chemins de stockage de son image. Les volumes du premier essai sont conservés.
+- Le mode `-LocalBuild` monte des copies de JAR dans `microservices/target/runtime`. Les conteneurs Java sont arrêtés avant de remplacer ces copies. Une vérification Maven peut ainsi réécrire les produits de build sans interrompre les lectures des JVM actives. Axon Server utilise un nom de nœud stable et les chemins de stockage de son image.
 - Les réglages Compose locaux du Demo Lab et de l’échantillonnage sont gardés dans le `.env` ignoré. Les nouvelles exécutions PowerShell retrouvent ainsi les mêmes réglages.
 - Le démarrage à froid a dépassé le seuil initial de santé lorsque le profil qualité et le réacteur Java tournaient ensemble. Le délai de démarrage est augmenté, le profil qualité reste séparé et le build local remplace uniquement les conteneurs Java.
 - Lors du premier enchaînement, une requête après l’arrêt de Pistes B a reçu `500`. Le scénario laisse l’instance se désinscrire d’Eureka puis exige six lectures successives sur Pistes A avant de continuer. La recette complète a ensuite réussi.
@@ -55,21 +72,21 @@ Pour tester la qualité Java séparément, utiliser `Test-SkimQuality.ps1` avec 
 | Vérification exécutée | Résultat observé |
 | --- | --- |
 | Monolithe Java 8/H2 | 85 tests réussis, dont la présence des 30 routes. La même suite a réussi sur l’export nettoyé. |
-| Réacteur Java 21 | 5 tests JUnit, Mockito et Axon réussis. |
+| Réacteur Java 21 | 8 tests Inscriptions et 2 tests de sécurité Gateway réussis. |
 | Pistes sur MySQL | 3 tests d’intégration réussis. |
 | Gateway et contrat OpenAPI | `POST 201`, `GET 200` et `POST 400` pour une longueur négative. Swagger UI et OpenAPI vérifiés. |
 | Scénarios Sprint 2 sous Windows PowerShell 5.1 | 47 assertions Skieurs–Pistes et 27 École réussies. |
-| Inscriptions, concurrence et CQRS | 41 assertions réussies, dont une seule attribution de la sixième place, un rejeu concurrent et six projections MySQL. |
+| Inscriptions, concurrence et CQRS | 43 assertions réussies, dont une seule attribution de la sixième place, un rejeu concurrent, deux années ISO distinctes et six projections pour la session testée. |
 | Résilience | 20 assertions réussies. Réponse invalide, latence de six secondes, circuit ouvert, réseau et MySQL indisponibles, quota `429` et conservation de l’affectation en base. |
 | Répartition | 3 assertions réussies. Deux identifiants d’instance observés sur la Gateway et retour stable à Pistes A après l’arrêt de Pistes B. |
 | Observabilité | 8 assertions réussies. Une trace commune Gateway, Skieurs et Pistes dans Zipkin, cinq cibles Prometheus en ligne et dashboard Grafana chargé. |
-| Collection Postman | 4 requêtes et 7 assertions réussies via Newman. |
-| React et Demo Runner | Build et test Node de contrôle d’origine réussis. Les scénarios École, résilience, répartition et traçabilité ont rendu `PASS` via l’API du Runner. Les requêtes affichent notamment les réponses `429` de la Gateway. |
-| JaCoCo | Rapport Inscriptions généré, 48 lignes couvertes sur 193 et 22 branches couvertes sur 64. Les scripts de bout en bout ne sont pas comptés dans ce rapport unitaire. |
+| Collection Postman | 4 requêtes et 7 assertions réussies via Newman dans Docker. |
+| React et Demo Runner | Build dans `node:22-alpine` et deux tests du protocole réussis. Le bouton École a rendu `PASS` dans le navigateur avec 27 assertions et 15 requêtes. |
+| JaCoCo | Rapport Inscriptions généré, 67 lignes couvertes sur 193 (34,72 %) et 26 branches sur 64 (40,63 %). Les scripts de bout en bout ne sont pas comptés dans ce rapport unitaire. |
 | SonarQube local | Analyse exécutée sur Community Build 26.12.0.136340. Quality Gate `PASSED`. |
-| Arrêt de la démonstration | Runner arrêté, aucun conteneur SKIM restant et sept volumes MySQL et Axon contrôlés avant et après l’arrêt. |
+| Conservation des données | Identifiants des conteneurs MySQL et Axon vérifiés avant et après le rechargement des applications. La pile finale reste disponible pour la soutenance. |
 | GitHub Actions | Workflow versionné. Exécution hébergée en attente de publication. |
 
-`Test-SkimFinal.ps1 -LocalBuild` a renvoyé `PASS Station Ski` sous Windows PowerShell 5.1 après le contrôle Gateway et les 146 assertions des six scénarios.
+La recette finale du Demo Lab a validé **148 assertions** sous Windows PowerShell 5.1 sur six scénarios. Skieurs–Pistes a été rejoué après l’allongement de l’attente au redémarrage. Les cinq autres scénarios sont passés après le rechargement des JVM sur des copies stables des JAR. React, Swagger, Eureka, Grafana, Zipkin et Axon ont chacun renvoyé `200`. Le réacteur Java 21 `verify` s’est terminé avec `BUILD SUCCESS`.
 
 La publication dépend de la validation des droits de diffusion. Les branches de travail locales conservent leur ascendance privée. [Audit de publication](PUBLICATION.md)

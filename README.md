@@ -4,15 +4,20 @@ Application de gestion de Skieurs, Abonnements, Pistes, École et Inscriptions. 
 
 ## Démonstration sous Windows
 
-Démarrer Docker Desktop avec les conteneurs Linux. Node.js 22.12 ou supérieur est nécessaire pour la console React. Le mode local utilise aussi Maven et un JDK 21 configuré dans `JAVA_HOME`.
+Démarrer Docker Desktop avec les conteneurs Linux. Le frontend React est compilé et servi par l’image Node du projet. En mode `-LocalBuild`, Maven utilise le JDK 21 configuré dans `JAVA_HOME`.
 
 ```powershell
 .\microservices\scripts\Start-SkimDemo.ps1 -LocalBuild
-.\microservices\scripts\Test-SkimFinal.ps1 -LocalBuild
+```
+
+Pour vérifier l’interface, le proxy Gateway et les six scénarios du Demo Lab, puis arrêter la pile
+
+```powershell
+.\microservices\scripts\Test-SkimDemo.ps1
 .\microservices\scripts\Stop-SkimDemo.ps1
 ```
 
-Le premier lancement peut télécharger les dépendances et les images. L’arrêt conserve les volumes. Pour démarrer seulement le backend, utiliser `Start-Skim.ps1`. Le profil d’observabilité est activé par `-Observability` et le mode de fautes locales par `-DemoFaults`. Le profil `quality` est indépendant.
+Le premier lancement peut télécharger les dépendances et les images. Le bouton **Exécuter** confie un scénario prédéfini au worker PowerShell local. Docker publie le frontend sur `127.0.0.1`. Le frontend n’a aucun montage du socket Docker. Le démarrage réutilise les conteneurs MySQL présents et l’arrêt conserve les volumes. Pour démarrer seulement le backend, utiliser `Start-Skim.ps1`. Le profil d’observabilité est activé par `-Observability` et le mode de fautes locales par `-DemoFaults`. Le profil `quality` est indépendant.
 
 | Outil | Adresse locale |
 | --- | --- |

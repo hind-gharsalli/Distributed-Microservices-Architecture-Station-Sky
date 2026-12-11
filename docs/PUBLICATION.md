@@ -6,6 +6,24 @@ L’ascendance de la copie initiale contient 38 commits et six adresses d’aute
 
 L’export local doit démarrer sur un commit racine indépendant. La sélection conserve les sources, tests et configurations nécessaires à la référence Java 8 et à SKIM, ainsi que le workflow GitHub, les scripts et la documentation pertinente. Elle exclut les anciennes configurations DevOps, les secrets et données locales, les caches, les journaux et le contact personnel du Swagger hérité. Les travaux sont commis dans les branches de fonctionnalité locales avec leur identité Git configurée. Aucun tag privé ni commit privé ne doit accompagner la publication.
 
-Le candidat de diffusion est préparé localement sous `target/skim-public-clean-20261211`, avec une racine isolée et les commits de travail rejoués dans leur ordre de réalisation. Les exclusions sont contrôlées sur chaque commit, y compris pour les caches Sonar et Maven. Aucun remote n’est configuré dans ce candidat. Le premier export de travail a été écarté après la détection d’un cache Sonar dans son arbre.
+Le candidat de diffusion se trouve dans un dépôt Git imbriqué, sous `target/skim-public-clean-20261211`. La commande `git -C` sélectionne son historique. Le commit `1fc6bf5` est la version précédente de ce candidat. Aucun remote n’y est configuré. Les commits techniques sont rejoués avec leurs auteurs et leurs dates d’auteur. Le PDF et l’image de la grille fournis pour l’audit restent dans le workspace local. L’export public exclut aussi le jeton du worker, ses rapports, les installations Node, les caches et les produits de build.
 
-Avant le premier push, faire confirmer par les ayants droit l’autorisation de diffuser le code réutilisé et les mentions d’attribution ou de licence. Vérifier les fichiers exacts et l’absence d’ascendance du dépôt privé dans le candidat. Une fois ce point validé, reporter les modifications vérifiées selon les phases dans l’historique public et vérifier les SHA et la branche distante après chaque push ordinaire. Les branches et commits de référence restent dans le dépôt local privé.
+Avant le premier push, faire confirmer par les ayants droit l’autorisation de diffuser le code réutilisé et les mentions d’attribution ou de licence. Une fois les mentions validées et ajoutées si nécessaire, exécuter ces commandes depuis la racine du projet. Vérifier le résultat de chaque contrôle avant de lancer la phase suivante. La dernière commande avance `main` sur les commits de validation.
+
+```powershell
+$candidat = 'target/skim-public-clean-20261211'
+git -C $candidat remote add origin https://github.com/hind-gharsalli/GL5-station-ski-microservices.git
+git -C $candidat ls-remote --heads origin
+
+git -C $candidat push origin 1fc6bf5:refs/heads/main
+git -C $candidat ls-remote --heads origin refs/heads/main
+
+git -C $candidat push origin feature/frontend-docker
+git -C $candidat ls-remote --heads origin refs/heads/feature/frontend-docker
+
+git -C $candidat push origin feature/defense-validation
+git -C $candidat ls-remote --heads origin refs/heads/feature/defense-validation
+
+git -C $candidat push origin main
+git -C $candidat ls-remote --heads origin refs/heads/main
+```
