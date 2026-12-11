@@ -37,8 +37,7 @@ jobs:
           cache-dependency-path: microservices/frontend/package-lock.json
       - run: mvn -B -ntp -f microservices/pom.xml verify
       - run: pwsh -NoProfile -File microservices/scripts/Test-SkimMysql.ps1
-      - run: npm ci --no-audit && npm test && npm run build
-        working-directory: microservices/frontend
+      - run: docker build -t skim-frontend:ci -f microservices/frontend/Dockerfile microservices
       - run: pwsh -NoProfile -File microservices/scripts/Start-Skim.ps1 -DemoFaults -Observability
       - run: pwsh -NoProfile -File microservices/scripts/Test-SkimFinal.ps1
       - run: npx --yes newman@6.2.1 run microservices/postman/station-ski.postman_collection.json
@@ -48,6 +47,21 @@ jobs:
           SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: mvn -B -ntp -f microservices/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar -Dsonar.projectKey=station-ski-microservices
+      - name: Export React build
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          frontend=$(docker create skim-frontend:ci)
+          trap 'docker rm "$frontend" >/dev/null' EXIT
+          docker cp "$frontend:/app/frontend/dist" microservices/frontend/dist
+      - name: Archive tested release artifacts
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: station-ski-build
+          if-no-files-found: error
+          path: |
+            microservices/*/target/*.jar
+            microservices/frontend/dist/
       - name: Stop local stack
         if: always()
         run: pwsh -NoProfile -File microservices/scripts/Stop-Skim.ps1
