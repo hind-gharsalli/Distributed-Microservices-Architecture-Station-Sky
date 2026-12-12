@@ -122,6 +122,11 @@ function Lab() {
   const [result,setResult]=useState(null);
   const [error,setError]=useState('');
   const active = ['QUEUED','RUNNING'].includes(result?.status);
+  const selected = scenarios.find(scenario => scenario.id === result?.scenario);
+  const groups = [['faults','Pannes isolées'], ['mechanisms','Mécanismes de résilience'],
+    ['distributed','CQRS, répartition et observabilité'], ['regression','Recettes de non-régression']];
+  const phases = {initial:'Avant la panne', injection:'Injection', incident:'Pendant la panne',
+    restoration:'Restauration', recovery:'Après restauration'};
   useEffect(()=>{call('/lab/scenarios').then(setScenarios).catch(e=>setError(e.message));},[]);
   async function run(scenario) {
     setError('');setResult({scenario:scenario.id,status:'RUNNING'});
@@ -134,16 +139,30 @@ function Lab() {
       setResult(job);
     } catch(e) {setError(e.message);setResult(null);}
   }
-  return <section><header className="page-title"><div><h1>Demo Lab</h1><p>Scénarios exécutés sur les services en cours de fonctionnement.</p></div></header>
+  return <section className="demo-lab"><header className="page-title"><div><h1>Demo Lab</h1><p>Exécute un scénario à la fois pour observer ses requêtes sur la pile active.</p></div></header>
     {error&&<p className="notice danger" role="alert">{error}</p>}
-    <div className="lab-grid"><div className="sheet">{scenarios.map(scenario=><article className="scenario" key={scenario.id}>
-      <h2>{scenario.label}</h2><p>{scenario.preconditions.join(' · ')}</p><button disabled={active} onClick={()=>run(scenario)}>Exécuter</button>
-    </article>)}</div><div className="sheet results" aria-live="polite"><h2>Résultats</h2>
+    <div className="lab-grid"><div className="lab-controls">{groups.map(([group, heading]) => <section className="sheet lab-group" key={group}>
+      <h2>{heading}</h2>
+      {scenarios.filter(scenario => scenario.group === group).map(scenario => <article className="scenario" key={scenario.id}>
+        <h3>{scenario.label}</h3><p>{scenario.description ?? scenario.preconditions.join(' · ')}</p>
+        <button disabled={active} aria-label={'Exécuter : '+scenario.label} onClick={()=>run(scenario)}>Exécuter</button>
+      </article>)}
+    </section>)}</div><div className="sheet results" aria-live="polite"><h2>Résultats</h2>
       {!result&&<p>Sélectionne un scénario pour afficher ses assertions.</p>}
-      {result&&<><p><span className={'tag '+result.status.toLowerCase()}>{active?'En cours':result.status}</span> {result.scenario}</p>
+      {result&&<><p><span className={'tag '+result.status.toLowerCase()}>{active?'En cours':result.status}</span> {selected?.label ?? result.scenario}</p>
+        {active && <p>Le scénario exécute les requêtes et restaure la dépendance avant de publier le verdict.</p>}
         {result.error&&<p className="notice danger">{result.error}</p>}
-        <ul className="assertions">{result.assertions?.map((item,i)=><li key={i}><span>{item.passed?'✓':'×'}</span>
-          <div>{item.label}<small>Attendu {String(item.expected)} · Reçu {String(item.observed)}</small></div></li>)}</ul>
+        {result.timeline?.length > 0 && <ol className="lab-timeline">{result.timeline.map((step,i)=><li key={i}>
+          <small>{phases[step.phase]}</small><strong>{step.label}</strong><p>{step.detail}</p>
+          {step.http && <div className="lab-proof"><code>{step.http.method} {step.http.path}</code>
+            <span className={'tag '+(step.http.status < 400 ? 'pass' : 'fail')}>HTTP {step.http.status}</span>
+            <small>{step.http.elapsedMs} ms</small></div>}
+        </li>)}</ol>}
+        {result.assertions?.length > 0 && <details open={!result.timeline?.length || result.status === 'FAIL'}>
+          <summary>Assertions vérifiées ({result.assertions.length})</summary>
+          <ul className="assertions">{result.assertions.map((item,i)=><li key={i}><span>{item.passed?'✓':'×'}</span>
+            <div>{item.label}<small>Attendu {String(item.expected)} · Reçu {String(item.observed)}</small></div></li>)}</ul>
+        </details>}
         {result.requests?.length > 0 && <details><summary>Requêtes HTTP ({result.requests.length})</summary>
           <ul className="assertions">{result.requests.map((request,i)=><li key={i}><code>{request.method} {request.path}</code>
             <small>{request.status} · {request.elapsedMs} ms</small></li>)}</ul></details>}

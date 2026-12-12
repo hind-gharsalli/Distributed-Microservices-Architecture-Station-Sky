@@ -1,4 +1,4 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 param([ValidateRange(1024, 65535)][int]$GatewayPort = 18080)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
@@ -13,24 +13,7 @@ $failure = $null
 . (Join-Path $PSScriptRoot 'SkimScenarioSupport.ps1')
 $name = 'Lab-' + [guid]::NewGuid().ToString('N').Substring(0, 10)
 
-function Invoke-LabDocker([string[]]$Arguments) {
-    & docker @Arguments | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Docker lab action failed' }
-}
-
-function Set-Fault([string]$Mode) {
-    Invoke-LabDocker (@('compose') + $compose + @('exec','-T','piste-service','sh','-c',
-        'wget -qO- --header=X-Skim-Lab-Token:$SKIM_DEMO_FAULT_TOKEN --post-data= http://127.0.0.1:18081/internal/lab/piste-fault?mode=$1',
-        'skim-lab',$Mode))
-}
-
-function Read-Metric([string]$Metric) {
-    $metricLines = @(docker compose @compose exec -T skier-service wget -qO- http://127.0.0.1:18082/actuator/prometheus)
-    if ($LASTEXITCODE -ne 0) { throw 'Missing metrics endpoint' }
-    $line = $metricLines | Where-Object { $_ -match "^$Metric(?:\{[^}]*\})? (\S+)" } | Select-Object -First 1
-    if ($line) { return [double]::Parse(($line -split ' ')[-1], [Globalization.CultureInfo]::InvariantCulture) }
-    return 0
-}
+. (Join-Path $PSScriptRoot 'SkimFaultSupport.ps1')
 
 function Wait-Assignment {
     $deadline = [DateTime]::UtcNow.AddSeconds(50)
@@ -85,19 +68,7 @@ try {
     Wait-Assignment
     Assert-Value 'Faults preserve the initial assignment' (Read-Sql 'skier-db' "SELECT COUNT(*) FROM skier_piste WHERE skier_id=$($skier.id);") 1
 
-    $cataloguePath = '/api/v1/pistes'
-    $pendingRequests = @(1..36 | ForEach-Object {
-        $timer = [Diagnostics.Stopwatch]::StartNew()
-        @{task = $http.GetAsync("$baseUrl$cataloguePath"); timer = $timer}
-    })
-    $statuses = foreach ($pending in $pendingRequests) {
-        $reply = $pending.task.GetAwaiter().GetResult()
-        try {
-            $status = [int]$reply.StatusCode
-            Add-HttpObservation GET $cataloguePath $status $pending.timer
-            $status
-        } finally { $reply.Dispose() }
-    }
+    $statuses = Invoke-CatalogueBurst
     Assert-Value 'Concurrent catalogue calls contain 429 responses' (429 -in $statuses) $true
     Assert-Value 'Concurrent catalogue calls still contain successes' (200 -in $statuses) $true
 } catch { $failure = $_.Exception.Message }

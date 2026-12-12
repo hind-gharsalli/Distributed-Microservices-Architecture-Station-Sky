@@ -226,6 +226,30 @@ th {
 .scenario+.scenario {
   border-top:1px solid #e5eeeb;
 }
+.demo-lab .lab-grid {
+  grid-template-columns:minmax(17rem, 2fr) minmax(0, 3fr);
+  align-items:start;
+}
+.demo-lab .lab-controls { display:grid; gap:1rem; }
+.demo-lab .lab-group > h2 { padding:1rem 1rem 0; }
+.demo-lab .scenario h3 { margin:0; font-size:1rem; }
+.demo-lab .results { position:sticky; top:1rem; }
+.demo-lab .results details { margin-top:.8rem; }
+.demo-lab .lab-timeline {
+  list-style:none;
+  padding:0 0 0 .8rem;
+  margin:1rem 0;
+  border-left:2px solid #b6d8ce;
+}
+.demo-lab .lab-timeline li { padding:0 0 1rem .55rem; }
+.demo-lab .lab-timeline small { color:#52706d; }
+.demo-lab .lab-timeline strong { display:block; margin-top:.2rem; }
+.demo-lab .lab-proof { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; }
+.demo-lab .lab-proof code { overflow-wrap:anywhere; }
+@media (max-width: 950px) {
+  .demo-lab .lab-grid { grid-template-columns:1fr; }
+  .demo-lab .results { position:static; max-height:none; }
+}
 .scenario p,.results p {
   color:#52706d;
   margin:.2rem 0 .7rem;

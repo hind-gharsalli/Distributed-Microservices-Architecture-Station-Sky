@@ -15,6 +15,9 @@ $commands = @{
     'pistes.two-instance-balance' = @('Test-SkimScale.ps1')
     'observability.distributed-trace' = @('Test-SkimObservability.ps1')
 }
+foreach ($mode in @('service-down','latency','malformed','network','mysql','retry','breaker','fallback','rate-limit')) {
+    $commands["resilience.$mode"] = @('Test-SkimFault.ps1', '-Mode', $mode)
+}
 if ($LocalBuild) { $commands['pistes.two-instance-balance'] += '-LocalBuild' }
 
 function Invoke-Scenario($Job) {
